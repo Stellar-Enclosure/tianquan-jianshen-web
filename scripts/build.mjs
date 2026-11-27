@@ -1,3 +1,7 @@
+import {preparePermissionBuild} from './prepare-permission-build.mjs'
+
+await preparePermissionBuild()
+process.env.PAC_BACKEND_MANIFEST ??= resolve('permissions/backend-manifest-v1.json')
 import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {rm} from 'node:fs/promises'
