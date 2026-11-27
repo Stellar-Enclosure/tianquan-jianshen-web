@@ -21,3 +21,4 @@ stellar-enclosure-archetypes/.generated.*/
 
 /.external-results/
 .ci/
+.stellar-ci/
