@@ -1,3 +1,4 @@
+import {runtimePermissionScope} from '../../runtimeConfig'
 import {Rbac3Provider} from '@stellar-enclosure/stellar-enclosure-tianquan-jianshen-react-sdk'
 import {snapshotContext, type PermissionSnapshotContext} from '@stellar-enclosure/stellar-enclosure-web-shared/permissions'
 import {Button, Result, Spin} from 'antd'
@@ -57,10 +58,11 @@ export const CurrentAuthorizationProvider = ({clients, children, onAuthorization
       const snapshot = await clients.rbac3Client.getPermissionSnapshot(capture.signal)
       capture.assertCurrent()
       if (attempt !== serial.current) return
+      const scope = runtimePermissionScope(import.meta.env.VITE_PERMISSION_NAMESPACE, import.meta.env.VITE_PERMISSION_ENVIRONMENT)
       if (snapshot.issuer !== identity.issuer || snapshot.subject !== identity.subject || snapshot.catalogScope.tenantId !== identity.tenantId
         || snapshot.catalogScope.businessCode !== 'xingyuan' || snapshot.catalogScope.applicationCode !== 'tianquan-jianshen'
-        || snapshot.catalogScope.namespaceCode !== import.meta.env.VITE_PERMISSION_NAMESPACE
-        || snapshot.catalogScope.environment !== import.meta.env.VITE_PERMISSION_ENVIRONMENT
+        || snapshot.catalogScope.namespaceCode !== scope.namespace
+        || snapshot.catalogScope.environment !== scope.environment
         || !(Date.parse(snapshot.snapshotExpiresAt) > Date.now())) throw new Error('权限快照与当前身份或部署范围不一致')
       setBinding(snapshotContext(snapshot, capture.epoch))
       setPhase('READY')
