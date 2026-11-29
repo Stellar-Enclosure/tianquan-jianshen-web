@@ -44,6 +44,8 @@ export interface ManageableRoleView {
   readonly roleName: string
   readonly riskLevel: string
   readonly privileged: boolean
+  readonly applicationCode?: string | null
+  readonly applicationName?: string | null
 }
 
 export const managementPolicyApi = (client: FeatureApiClient) => ({
@@ -70,4 +72,18 @@ export const managementPolicyApi = (client: FeatureApiClient) => ({
   manageableRoles: (query?: string) => query?.trim()
     ? client.request<readonly ManageableRoleView[]>('/api/tianquan-jianshen/v1/manageable-roles', {query: {query: query.trim()}})
     : client.request<readonly ManageableRoleView[]>('/api/tianquan-jianshen/v1/manageable-roles'),
+  allManageableRoles: async (signal: AbortSignal) => {
+    const size = 200
+    const found = new Map<string, ManageableRoleView>()
+    for (let page = 0; ; page += 1) {
+      signal.throwIfAborted()
+      const items = await client.request<readonly ManageableRoleView[]>('/api/tianquan-jianshen/v1/manageable-roles', {
+        query: {page, size}, signal,
+      })
+      const before = found.size
+      items.forEach(role => found.set(role.roleId, role))
+      if (items.length < size) return [...found.values()]
+      if (found.size === before) throw new Error('可管理角色分页没有前进')
+    }
+  },
 })

@@ -669,6 +669,150 @@ export const fieldReferences = defineResourceReferences([
   {
     "key": "tianquan-jianshen.field.iam.user.domain.dto.UserStatusCommandDTO.status",
     "usage": "FORM_FIELD"
+  },
+  {
+    "key": "tianquan-jianshen.field.iam.user.domain.dto.CreateUserCommandDTO.companyId",
+    "usage": "FORM_FIELD"
+  },
+  {
+    "key": "tianquan-jianshen.field.iam.user.domain.dto.CreateUserCommandDTO.departmentId",
+    "usage": "FORM_FIELD"
+  },
+  {
+    "key": "tianquan-jianshen.field.iam.user.domain.dto.CreateUserCommandDTO.displayName",
+    "usage": "FORM_FIELD"
+  },
+  {
+    "key": "tianquan-jianshen.field.iam.user.domain.dto.CreateUserCommandDTO.email",
+    "usage": "FORM_FIELD"
+  },
+  {
+    "key": "tianquan-jianshen.field.iam.user.domain.dto.CreateUserCommandDTO.gender",
+    "usage": "FORM_FIELD"
+  },
+  {
+    "key": "tianquan-jianshen.field.iam.user.domain.dto.CreateUserCommandDTO.positionId",
+    "usage": "FORM_FIELD"
+  },
+  {
+    "key": "tianquan-jianshen.field.iam.user.domain.dto.CreateUserCommandDTO.realName",
+    "usage": "FORM_FIELD"
+  },
+  {
+    "key": "tianquan-jianshen.field.iam.user.domain.dto.UpdateUserProfileDTO.companyId",
+    "usage": "FORM_FIELD"
+  },
+  {
+    "key": "tianquan-jianshen.field.iam.user.domain.dto.UpdateUserProfileDTO.departmentId",
+    "usage": "FORM_FIELD"
+  },
+  {
+    "key": "tianquan-jianshen.field.iam.user.domain.dto.UpdateUserProfileDTO.displayName",
+    "usage": "FORM_FIELD"
+  },
+  {
+    "key": "tianquan-jianshen.field.iam.user.domain.dto.UpdateUserProfileDTO.email",
+    "usage": "FORM_FIELD"
+  },
+  {
+    "key": "tianquan-jianshen.field.iam.user.domain.dto.UpdateUserProfileDTO.expectedAuthVersion",
+    "usage": "FORM_FIELD"
+  },
+  {
+    "key": "tianquan-jianshen.field.iam.user.domain.dto.UpdateUserProfileDTO.gender",
+    "usage": "FORM_FIELD"
+  },
+  {
+    "key": "tianquan-jianshen.field.iam.user.domain.dto.UpdateUserProfileDTO.positionId",
+    "usage": "FORM_FIELD"
+  },
+  {
+    "key": "tianquan-jianshen.field.iam.user.domain.dto.UpdateUserProfileDTO.realName",
+    "usage": "FORM_FIELD"
+  },
+  {
+    "key": "tianquan-jianshen.field.iam.user.domain.dto.LoginAccountCandidateQueryDTO.currentUserId",
+    "usage": "FORM_FIELD"
+  },
+  {
+    "key": "tianquan-jianshen.field.iam.user.domain.dto.LoginAccountCandidateQueryDTO.mobile",
+    "usage": "FORM_FIELD"
+  },
+  {
+    "key": "tianquan-jianshen.field.iam.user.domain.dto.EmployeeNumberRuleCommandDTO.expectedVersion",
+    "usage": "FORM_FIELD"
+  },
+  {
+    "key": "tianquan-jianshen.field.iam.user.domain.dto.EmployeeNumberRuleCommandDTO.prefixRule",
+    "usage": "FORM_FIELD"
+  },
+  {
+    "key": "tianquan-jianshen.field.iam.user.domain.dto.EmployeeNumberRuleCommandDTO.sequenceDigits",
+    "usage": "FORM_FIELD"
+  },
+  {
+    "key": "tianquan-jianshen.field.iam.user.domain.vo.UserDirectoryVO.avatarUrl",
+    "usage": "TABLE_FIELD"
+  },
+  {
+    "key": "tianquan-jianshen.field.iam.user.domain.vo.UserDirectoryVO.realName",
+    "usage": "TABLE_FIELD"
+  },
+  {
+    "key": "tianquan-jianshen.field.iam.user.domain.vo.UserDirectoryVO.username",
+    "usage": "TABLE_FIELD"
+  },
+  {
+    "key": "tianquan-jianshen.field.iam.user.domain.vo.UserDirectoryVO.displayName",
+    "usage": "TABLE_FIELD"
+  },
+  {
+    "key": "tianquan-jianshen.field.iam.user.domain.vo.UserDirectoryVO.employeeNo",
+    "usage": "TABLE_FIELD"
+  },
+  {
+    "key": "tianquan-jianshen.field.iam.user.domain.vo.UserDirectoryVO.mobile",
+    "usage": "TABLE_FIELD"
+  },
+  {
+    "key": "tianquan-jianshen.field.iam.user.domain.vo.UserDirectoryVO.companyName",
+    "usage": "TABLE_FIELD"
+  },
+  {
+    "key": "tianquan-jianshen.field.iam.user.domain.vo.UserDirectoryVO.departmentName",
+    "usage": "TABLE_FIELD"
+  },
+  {
+    "key": "tianquan-jianshen.field.iam.user.domain.vo.UserDirectoryVO.departmentPath",
+    "usage": "TABLE_FIELD"
+  },
+  {
+    "key": "tianquan-jianshen.field.iam.user.domain.vo.UserDirectoryVO.positionName",
+    "usage": "TABLE_FIELD"
+  },
+  {
+    "key": "tianquan-jianshen.field.iam.user.domain.vo.UserDirectoryVO.roleBindingCount",
+    "usage": "TABLE_FIELD"
+  },
+  {
+    "key": "tianquan-jianshen.field.iam.user.domain.vo.UserDirectoryVO.status",
+    "usage": "TABLE_FIELD"
+  },
+  {
+    "key": "tianquan-jianshen.field.iam.user.domain.vo.UserDirectoryVO.email",
+    "usage": "DETAIL_FIELD"
+  },
+  {
+    "key": "tianquan-jianshen.field.iam.user.domain.vo.UserDirectoryVO.gender",
+    "usage": "DETAIL_FIELD"
+  },
+  {
+    "key": "tianquan-jianshen.field.iam.user.domain.vo.UserDirectoryVO.joinedAt",
+    "usage": "DETAIL_FIELD"
+  },
+  {
+    "key": "tianquan-jianshen.field.iam.user.domain.vo.UserDirectoryVO.accountStatus",
+    "usage": "DETAIL_FIELD"
   }
 ] as const)
 
@@ -897,8 +1041,33 @@ export const inputFields = {
     fieldUpdateRoleRequestDTOStatus
   ],
   "CreateUserCommandDTO": [
+    "tianquan-jianshen.field.iam.user.domain.dto.CreateUserCommandDTO.companyId",
+    "tianquan-jianshen.field.iam.user.domain.dto.CreateUserCommandDTO.departmentId",
+    "tianquan-jianshen.field.iam.user.domain.dto.CreateUserCommandDTO.displayName",
+    "tianquan-jianshen.field.iam.user.domain.dto.CreateUserCommandDTO.email",
+    "tianquan-jianshen.field.iam.user.domain.dto.CreateUserCommandDTO.gender",
     "tianquan-jianshen.field.iam.user.domain.dto.CreateUserCommandDTO.identitySub",
-    "tianquan-jianshen.field.iam.user.domain.dto.CreateUserCommandDTO.status"
+    "tianquan-jianshen.field.iam.user.domain.dto.CreateUserCommandDTO.positionId",
+    "tianquan-jianshen.field.iam.user.domain.dto.CreateUserCommandDTO.realName"
+  ],
+  "UpdateUserProfileDTO": [
+    "tianquan-jianshen.field.iam.user.domain.dto.UpdateUserProfileDTO.companyId",
+    "tianquan-jianshen.field.iam.user.domain.dto.UpdateUserProfileDTO.departmentId",
+    "tianquan-jianshen.field.iam.user.domain.dto.UpdateUserProfileDTO.displayName",
+    "tianquan-jianshen.field.iam.user.domain.dto.UpdateUserProfileDTO.email",
+    "tianquan-jianshen.field.iam.user.domain.dto.UpdateUserProfileDTO.expectedAuthVersion",
+    "tianquan-jianshen.field.iam.user.domain.dto.UpdateUserProfileDTO.gender",
+    "tianquan-jianshen.field.iam.user.domain.dto.UpdateUserProfileDTO.positionId",
+    "tianquan-jianshen.field.iam.user.domain.dto.UpdateUserProfileDTO.realName"
+  ],
+  "LoginAccountCandidateQueryDTO": [
+    "tianquan-jianshen.field.iam.user.domain.dto.LoginAccountCandidateQueryDTO.currentUserId",
+    "tianquan-jianshen.field.iam.user.domain.dto.LoginAccountCandidateQueryDTO.mobile"
+  ],
+  "EmployeeNumberRuleCommandDTO": [
+    "tianquan-jianshen.field.iam.user.domain.dto.EmployeeNumberRuleCommandDTO.expectedVersion",
+    "tianquan-jianshen.field.iam.user.domain.dto.EmployeeNumberRuleCommandDTO.prefixRule",
+    "tianquan-jianshen.field.iam.user.domain.dto.EmployeeNumberRuleCommandDTO.sequenceDigits"
   ],
   "UpdateUserCommandDTO": [
     "tianquan-jianshen.field.iam.user.domain.dto.UpdateUserCommandDTO.expectedAuthVersion",

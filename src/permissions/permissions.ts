@@ -33,7 +33,9 @@ export const permissions = definePermissionReferences([
   "system:role:read",
   "system:role:update",
   "system:user-organization:manage",
+  "system:user-organization:read",
   "system:user-position:manage",
+  "system:user-position:read",
   "system:user-status:manage",
   "system:user:manage",
   "system:user:read"

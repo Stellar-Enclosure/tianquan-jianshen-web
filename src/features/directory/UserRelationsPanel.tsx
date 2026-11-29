@@ -1,14 +1,17 @@
 import {useWritableFields} from '../../permissions/FieldCatalog'
-import {ResourceGuard} from '../../permissions/ResourceGuard'
+import {ResourceGuard, useResourcePermission} from '../../permissions/ResourceGuard'
 import {useRbac3Authorization} from '@stellar-enclosure/stellar-enclosure-tianquan-jianshen-react-sdk'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
-import {Alert, Button, Card, Checkbox, Form, Input, Popconfirm, Space, Table, Tabs, Tag, Typography} from 'antd'
-import type {ReactNode} from 'react'
-import {Link} from 'react-router-dom'
+import {Alert, Button, Card, Checkbox, Form, Input, Popconfirm, Select, Space, Table, Tabs, Tag} from 'antd'
+import {useMemo, type ReactNode} from 'react'
+import {personnelDirectory, pickerSearch} from './DirectoryPickers'
+import {memberStatusName} from './memberDirectoryState'
+import {usePermission} from '@stellar-enclosure/stellar-enclosure-web-shared/react-permissions'
 import {PageState} from '@stellar-enclosure/stellar-enclosure-web-shared'
 import {useFeatureApi, useFeatureTenantContext} from '../shared/FeatureApi'
 import {
   directoryApi,
+  type PersonnelOptions,
   type OrganizationAssignmentCommand,
   type PositionAssignmentCommand,
   type UserOrganizationAssignmentView,
@@ -18,6 +21,8 @@ import {
 export interface UserRelationsPanelProps {
   readonly userId: string
   readonly authVersion: number
+  readonly options?: PersonnelOptions
+  readonly readOnly?: boolean
 }
 
 interface OrganizationFormValues {
@@ -33,8 +38,13 @@ interface PositionFormValues extends OrganizationFormValues {
   readonly primaryAssignment?: boolean
 }
 
-export const UserRelationsPanel = ({userId, authVersion}: UserRelationsPanelProps) => {
-  const {status} = useRbac3Authorization()
+export const UserRelationsPanel = ({userId, options, readOnly = false}: UserRelationsPanelProps) => {
+  const {status, snapshot, binding} = useRbac3Authorization()
+  const permission = usePermission(status === 'READY' ? snapshot : null, binding)
+  const readOrganization = permission.allows({mode: 'ALL', codes: ['system:user-organization:read']})
+  const readPosition = permission.allows({mode: 'ALL', codes: ['system:user-position:read']})
+  const canManageOrganization = useResourcePermission('tianquan-jianshen.button.UserRelationsPanel.manage1.system.user-organization.manage')
+  const canManagePosition = useResourcePermission('tianquan-jianshen.button.UserRelationsPanel.manage1.system.user-position.manage')
   const {effectiveTenantId} = useFeatureTenantContext()
   const api = directoryApi(useFeatureApi())
   const queryClient = useQueryClient()
@@ -44,19 +54,25 @@ export const UserRelationsPanel = ({userId, authVersion}: UserRelationsPanelProp
   const positionKey = ['tianquan-jianshen', 'user-position-assignments', tenant, normalizedUserId]
   const [organizationForm] = Form.useForm<OrganizationFormValues>()
   const [positionForm] = Form.useForm<PositionFormValues>()
+  const positionOrganization = Form.useWatch('orgUnitId', positionForm)
+  const directory = useMemo(() => personnelDirectory(options), [options])
+  const organizationName = (id: string) => directory.organizations.get(id)?.path || directory.organizations.get(id)?.name || '组织资料暂不可用'
+  const relatedPositionChoices = directory.positionChoices({departmentId: positionOrganization}, true)
 
   const organizations = useQuery({
     queryKey: organizationKey,
     queryFn: () => api.organizationAssignments(normalizedUserId),
-    enabled: status === 'READY' && normalizedUserId.length > 0,
+    enabled: readOrganization && normalizedUserId.length > 0,
   })
   const positions = useQuery({
     queryKey: positionKey,
     queryFn: () => api.positionAssignments(normalizedUserId),
-    enabled: status === 'READY' && normalizedUserId.length > 0,
+    enabled: readPosition && normalizedUserId.length > 0,
   })
-  const orgWritable = useWritableFields('UserOrganizationAssignmentService$AssignCommand')
-  const positionWritable = useWritableFields('UserPositionAssignmentService$AssignCommand')
+  const orgFields = useWritableFields('UserOrganizationAssignmentService$AssignCommand')
+  const orgWritable = Boolean(options) && canManageOrganization && orgFields && !readOnly
+  const positionFields = useWritableFields('UserPositionAssignmentService$AssignCommand')
+  const positionWritable = Boolean(options) && canManagePosition && positionFields && !readOnly
   const assignOrganization = useMutation({
     mutationFn: (values: OrganizationFormValues) => {
       const command: OrganizationAssignmentCommand = {
@@ -111,22 +127,22 @@ export const UserRelationsPanel = ({userId, authVersion}: UserRelationsPanelProp
   const organizationError = assignOrganization.error ?? revokeOrganization.error
   const positionError = assignPosition.error ?? revokePosition.error
 
+  if (!readOrganization && !readPosition && (readOnly || (!canManageOrganization && !canManagePosition))) return null
+
   return (
     <Card
-      title="用户关系"
-      style={{marginTop: 16}}
-      extra={<Typography.Text type="secondary">Auth Version {authVersion}</Typography.Text>}
+      title="成员关系"
     >
       <Tabs
         animated={false}
         items={[
-          {
+          ...(readOrganization || (!readOnly && canManageOrganization) ? [{
             key: 'organizations',
             label: '组织关系',
             children: (
               <RelationSection
                 error={organizationError}
-                form={(
+                form={!readOnly && canManageOrganization && (
                   <Form
                     form={organizationForm}
                     layout="vertical"
@@ -135,8 +151,9 @@ export const UserRelationsPanel = ({userId, authVersion}: UserRelationsPanelProp
                     initialValues={{validTo: ''}}
                   >
                     <Space wrap align="start">
-                      <Form.Item name="orgUnitId" label="组织 ID" rules={[{required: true, whitespace: true}]}>
-                        <Input placeholder="例如 1001" />
+                      <Form.Item name="orgUnitId" label="公司或部门" rules={[{required: true}]}>
+                        <Select options={directory.organizationChoices} showSearch={{filterOption: pickerSearch}}
+                          placeholder="按公司或部门路径搜索" style={{minWidth: 200}} />
                       </Form.Item>
                       <Form.Item name="validFrom" label="生效时间" rules={[{required: true, whitespace: true}]}>
                         <Input placeholder="2026-08-29T00:00:00Z" />
@@ -158,8 +175,8 @@ export const UserRelationsPanel = ({userId, authVersion}: UserRelationsPanelProp
                     </ResourceGuard>
                   </Form>
                 )}
-                query={organizations}
-                emptyDescription="该用户暂无组织关系"
+                query={readOrganization ? organizations : {...organizations, isPending: false}}
+                emptyDescription={readOrganization ? '该成员暂无组织关系' : '当前账号无权查看历史组织关系'}
               >
                 <Table<UserOrganizationAssignmentView>
                   rowKey="assignmentId"
@@ -167,14 +184,12 @@ export const UserRelationsPanel = ({userId, authVersion}: UserRelationsPanelProp
                   pagination={false}
                   scroll={{x: 'max-content'}}
                   columns={[
-                    {title: '关系 ID', dataIndex: 'assignmentId'},
-                    {title: '组织 ID', dataIndex: 'orgUnitId'},
-                    {title: '状态', dataIndex: 'status', render: (value: string) => <Tag>{value}</Tag>},
+                    {title: '所属组织', dataIndex: 'orgUnitId', render: organizationName},
+                    {title: '状态', dataIndex: 'status', render: (value: string) => <Tag>{memberStatusName(value)}</Tag>},
                     {title: '来源', dataIndex: 'sourceType'},
-                    {title: '版本', dataIndex: 'version'},
                     {
                       title: '操作',
-                      render: (_value: unknown, assignment: UserOrganizationAssignmentView) => (
+                      render: (_value: unknown, assignment: UserOrganizationAssignmentView) => !readOnly && (
                         <OrganizationRevokeAction
                           assignment={assignment}
                           loading={revokeOrganization.isPending && revokeOrganization.variables?.assignmentId === assignment.assignmentId}
@@ -186,14 +201,14 @@ export const UserRelationsPanel = ({userId, authVersion}: UserRelationsPanelProp
                 />
               </RelationSection>
             ),
-          },
-          {
+          }] : []),
+          ...(readPosition || (!readOnly && canManagePosition) ? [{
             key: 'positions',
-            label: '岗位关系',
+            label: '岗位任职',
             children: (
               <RelationSection
                 error={positionError}
-                form={(
+                form={!readOnly && canManagePosition && (
                   <Form
                     form={positionForm}
                     layout="vertical"
@@ -202,11 +217,14 @@ export const UserRelationsPanel = ({userId, authVersion}: UserRelationsPanelProp
                     initialValues={{primaryAssignment: false, validTo: ''}}
                   >
                     <Space wrap align="start">
-                      <Form.Item name="orgUnitId" label="组织 ID（岗位）" rules={[{required: true, whitespace: true}]}>
-                        <Input placeholder="例如 1001" />
+                      <Form.Item name="orgUnitId" label="岗位所属公司或部门" rules={[{required: true}]}>
+                        <Select options={directory.organizationChoices} showSearch={{filterOption: pickerSearch}}
+                          onChange={() => positionForm.setFieldValue('positionId', undefined)}
+                          placeholder="按组织路径搜索" style={{minWidth: 200}} />
                       </Form.Item>
-                      <Form.Item name="positionId" label="岗位 ID" rules={[{required: true, whitespace: true}]}>
-                        <Input placeholder="例如 2001" />
+                      <Form.Item name="positionId" label="岗位" rules={[{required: true}]}>
+                        <Select options={relatedPositionChoices} disabled={!positionOrganization}
+                          showSearch={{filterOption: pickerSearch}} placeholder="搜索岗位" style={{minWidth: 160}} />
                       </Form.Item>
                       <Form.Item name="validFrom" label="生效时间" rules={[{required: true, whitespace: true}]}>
                         <Input placeholder="2026-08-29T00:00:00Z" />
@@ -226,13 +244,13 @@ export const UserRelationsPanel = ({userId, authVersion}: UserRelationsPanelProp
                     </Space>
                     <ResourceGuard resourceKey="tianquan-jianshen.button.UserRelationsPanel.manage1.system.user-position.manage">
                       <Button type="primary" htmlType="submit" loading={assignPosition.isPending}>
-                        保存岗位关系
+                        保存岗位任职
                       </Button>
                     </ResourceGuard>
                   </Form>
                 )}
-                query={positions}
-                emptyDescription="该用户暂无岗位关系"
+                query={readPosition ? positions : {...positions, isPending: false}}
+                emptyDescription={readPosition ? '该成员暂无岗位任职' : '当前账号无权查看历史岗位任职'}
               >
                 <Table<UserPositionAssignmentView>
                   rowKey="assignmentId"
@@ -240,16 +258,14 @@ export const UserRelationsPanel = ({userId, authVersion}: UserRelationsPanelProp
                   pagination={false}
                   scroll={{x: 'max-content'}}
                   columns={[
-                    {title: '关系 ID', dataIndex: 'assignmentId'},
-                    {title: '岗位 ID', dataIndex: 'positionId'},
-                    {title: '组织 ID', dataIndex: 'orgUnitId'},
+                    {title: '岗位', dataIndex: 'positionId', render: (id: string) => directory.positions.get(id)?.name || '岗位资料暂不可用'},
+                    {title: '所属组织', dataIndex: 'orgUnitId', render: organizationName},
                     {title: '主岗位', dataIndex: 'primaryAssignment', render: (value: boolean) => value ? '是' : '否'},
-                    {title: '状态', dataIndex: 'status', render: (value: string) => <Tag>{value}</Tag>},
+                    {title: '状态', dataIndex: 'status', render: (value: string) => <Tag>{memberStatusName(value)}</Tag>},
                     {title: '来源', dataIndex: 'sourceType'},
-                    {title: '版本', dataIndex: 'version'},
                     {
                       title: '操作',
-                      render: (_value: unknown, assignment: UserPositionAssignmentView) => (
+                      render: (_value: unknown, assignment: UserPositionAssignmentView) => !readOnly && (
                         <PositionRevokeAction
                           assignment={assignment}
                           loading={revokePosition.isPending && revokePosition.variables?.assignmentId === assignment.assignmentId}
@@ -261,25 +277,7 @@ export const UserRelationsPanel = ({userId, authVersion}: UserRelationsPanelProp
                 />
               </RelationSection>
             ),
-          },
-          {
-            key: 'roles',
-            label: '角色任职',
-            children: (
-              <ResourceGuard resourceKey="tianquan-jianshen.button.UserRelationsPanel.read1"
-                fallback={<Alert type="warning" showIcon title="当前账号没有角色任职读取权限" />}
-              >
-                <Space orientation="vertical" size="middle">
-                  <Typography.Paragraph type="secondary">
-                    角色任职使用独立工作台维护资格、状态和生效窗口，用户关系页只提供稳定入口。
-                  </Typography.Paragraph>
-                  <Link to={`/iam/users/${encodeURIComponent(normalizedUserId)}/role-assignments`}>
-                    <Button type="primary">打开角色任职工作台</Button>
-                  </Link>
-                </Space>
-              </ResourceGuard>
-            ),
-          },
+          }] : []),
         ]}
       />
     </Card>

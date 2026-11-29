@@ -116,7 +116,7 @@ describe('jianshenWorkbenchRoutes', () => {
     expect(objects(['system:role-permission:read', 'system:permission-catalog:read']))
       .toEqual([expect.objectContaining({pageId: 'tianquan-jianshen.page.role-permissions', pattern: '/iam/roles/:roleId/permissions', identityParams: ['roleId']})])
     expect(objects(['system:role-assignment:read']))
-      .toEqual([expect.objectContaining({pageId: 'tianquan-jianshen.page.assignments', pattern: '/iam/users/:userId/role-assignments', identityParams: ['userId']})])
+      .toEqual([expect.objectContaining({pageId: 'tianquan-jianshen.page.assignments', pattern: '/iam/users/:userId/role-assignments', label: '角色绑定', identityParams: ['userId']})])
     expect(objects(['system:role-permission:read'])).toEqual([])
     expect(objects(['system:permission-catalog:read'])).toEqual([])
     expect(objects(['system:role:read', 'system:user:read'])).toEqual([])

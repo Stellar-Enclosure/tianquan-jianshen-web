@@ -9,6 +9,7 @@ import {afterEach, describe, expect, it, vi} from 'vitest'
 import {type FeatureApiClient, FeatureApiProvider} from '../shared/FeatureApi'
 import {AssignmentListPage} from './AssignmentListPage'
 import {assignmentApi} from './assignment.api'
+import {managementPolicyApi} from '../management-policy/managementPolicy.api'
 
 describe('assignment pages', () => {
   afterEach(cleanup)
@@ -17,12 +18,15 @@ describe('assignment pages', () => {
     const request: FeatureApiClient['request'] = async <T,>() => [{
       assignmentId: '9007199254740999', roleId: '81', assignmentType: 'DIRECT',
       status: 'ACTIVE', validFrom: '2026-08-01T00:00:00Z', validTo: null,
-      sourceType: 'MANUAL', sourceId: '7', version: 3,
+      sourceType: 'MANUAL', sourceId: '7', sourceCategory: 'ADMIN_GRANT', sourceDisplayName: '陈宁管理员授权绑定',
+      roleName: '审计员', roleCode: 'AUDITOR', applicationName: '审计平台', applicationCode: 'audit', version: 3,
     }] as T
     render(<AssignmentListPage userId="42" />, { wrapper: wrapper(request, ['system:role-assignment:manage']) })
 
-    await waitFor(() => expect(screen.getByText('9007199254740999')).toBeInTheDocument())
-    expect(screen.getByText(/授权资格/)).toBeInTheDocument()
+    expect(await screen.findByText('审计员')).toBeInTheDocument()
+    expect(screen.getByText('陈宁管理员授权绑定')).toBeInTheDocument()
+    expect(screen.queryByText('9007199254740999')).not.toBeInTheDocument()
+    expect(screen.getByText(/激活资格/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /暂\s*停/ })).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/排班|轮岗|审批/)
   })
@@ -33,8 +37,8 @@ describe('assignment pages', () => {
       validFrom: '2026-08-01T00:00:00Z', validTo: null, sourceType: 'MANUAL', sourceId: '7', version: 1,
     }] as T
     render(<AssignmentListPage userId="42" />, { wrapper: wrapper(request, []) })
-    await waitFor(() => expect(screen.getByText('81')).toBeInTheDocument())
-    expect(screen.queryByRole('button', { name: '新增任职资格' })).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText('角色资料暂不可用')).toBeInTheDocument())
+    expect(screen.queryByRole('button', { name: '新增角色绑定' })).not.toBeInTheDocument()
   })
 
   it('keeps the role assignment workbench on the existing IAM controller contract', async () => {
@@ -85,27 +89,27 @@ describe('assignment pages', () => {
         validFrom: '2026-09-06T00:00:00Z', validTo: null, sourceType: 'MANUAL', sourceId: '7', version: 3}]
     })
     render(<AssignmentListPage userId="42" />, {wrapper: wrapper(request as FeatureApiClient['request'], ['system:role-assignment:manage'])})
-    await waitFor(() => expect(screen.getByRole('button', {name: '新增任职资格'})).toBeEnabled())
-    fireEvent.click(screen.getByRole('button', {name: '新增任职资格'}))
-    const version = await screen.findByRole('spinbutton', {name: '目标用户授权版本'})
-    expect(version).toHaveValue('7')
-    expect(version).toHaveAttribute('readonly')
+    await waitFor(() => expect(screen.getByRole('button', {name: '新增角色绑定'})).toBeEnabled())
+    fireEvent.click(screen.getByRole('button', {name: '新增角色绑定'}))
+    expect(screen.queryByLabelText('目标用户授权版本')).not.toBeInTheDocument()
     const role = screen.getByLabelText('角色')
     await waitFor(() => expect(role).toBeEnabled())
     fireEvent.mouseDown(role)
     fireEvent.click(await screen.findByText('审计员 · AUDITOR'))
     fireEvent.change(screen.getByLabelText('生效时间'), {target: {value: '2027-09-06T13:00:00+08:00'}})
-    fireEvent.click(screen.getByRole('button', {name: '保存资格'}))
+    fireEvent.change(screen.getByLabelText('绑定原因'), {target: {value: '平台例行审计'}})
+    fireEvent.click(screen.getByRole('button', {name: '确认新增'}))
     await waitFor(() => expect(request).toHaveBeenCalledWith(
       '/api/tianquan-jianshen/v1/users/42/role-assignments',
       expect.objectContaining({method: 'POST', body: expect.objectContaining({expectedUserAuthVersion: 7, validFrom: '2027-09-06T05:00:00Z'})}),
     ))
     await waitFor(() => expect(screen.getByRole('button', {name: /暂\s*停/})).toBeEnabled())
     fireEvent.click(screen.getByRole('button', {name: /暂\s*停/}))
-    fireEvent.click(await screen.findByRole('button', {name: 'OK'}))
+    fireEvent.change(await screen.findByLabelText('变更原因'), {target: {value: '定期复核'}})
+    fireEvent.click(await screen.findByRole('button', {name: '确认暂停'}))
     await waitFor(() => expect(request).toHaveBeenCalledWith(
       '/api/tianquan-jianshen/v1/users/42/role-assignments/assignment-1/suspend',
-      expect.objectContaining({method: 'POST', body: expect.objectContaining({expectedAssignmentVersion: 3, expectedUserAuthVersion: 8})}),
+      expect.objectContaining({method: 'POST', body: expect.objectContaining({expectedAssignmentVersion: 3, expectedUserAuthVersion: 8, reason: '定期复核'})}),
     ))
   })
 
@@ -122,7 +126,7 @@ describe('assignment pages', () => {
       return []
     })
     render(<AssignmentListPage userId="42" />, {wrapper: wrapper(request as FeatureApiClient['request'], ['system:role-assignment:manage'])})
-    const add = await screen.findByRole('button', {name: '新增任职资格'})
+    const add = await screen.findByRole('button', {name: '新增角色绑定'})
     await waitFor(() => expect(add).toBeEnabled())
     fireEvent.click(add)
     const role = screen.getByLabelText('角色')
@@ -130,8 +134,9 @@ describe('assignment pages', () => {
     fireEvent.mouseDown(role)
     fireEvent.click(await screen.findByText('审计员 · AUDITOR'))
     fireEvent.change(screen.getByLabelText('生效时间'), {target: {value: '2030-11-03T01:30:00-04:00'}})
-    fireEvent.click(screen.getByRole('button', {name: '保存资格'}))
-    fireEvent.click(await screen.findByRole('button', {name: '重试原任职请求'}))
+    fireEvent.change(screen.getByLabelText('绑定原因'), {target: {value: '平台例行审计'}})
+    fireEvent.click(screen.getByRole('button', {name: '确认新增'}))
+    fireEvent.click(await screen.findByRole('button', {name: '重试原绑定请求'}))
     await waitFor(() => expect(writes).toBe(2))
     const calls = request.mock.calls.filter(([, options]) => options?.method === 'POST')
     expect(calls[0][1]).toEqual(calls[1][1])
@@ -143,7 +148,8 @@ describe('assignment pages', () => {
     fireEvent.mouseDown(nextRole)
     fireEvent.click(await screen.findByText('审计员 · AUDITOR'))
     fireEvent.change(screen.getByLabelText('生效时间'), {target: {value: '2031-11-03T01:30:00-04:00'}})
-    fireEvent.click(screen.getByRole('button', {name: '保存资格'}))
+    fireEvent.change(screen.getByLabelText('绑定原因'), {target: {value: '平台例行审计'}})
+    fireEvent.click(screen.getByRole('button', {name: '确认新增'}))
     await waitFor(() => expect(writes).toBe(3))
     const latest = request.mock.calls.filter(([, options]) => options?.method === 'POST')[2][1]
     expect(latest?.headers?.['Idempotency-Key']).not.toBe(calls[0][1]?.headers?.['Idempotency-Key'])
@@ -156,7 +162,19 @@ describe('assignment pages', () => {
     }
     render(<AssignmentListPage userId="42" />, {wrapper: wrapper(request, ['system:role-assignment:manage'])})
     await screen.findByText('无法读取目标用户授权版本，请刷新后重试')
-    expect(screen.getByRole('button', {name: '新增任职资格'})).toBeDisabled()
+    expect(screen.getByRole('button', {name: '新增角色绑定'})).toBeDisabled()
+  })
+
+  it('reads manageable role applications beyond the first page from the scoped endpoint', async () => {
+    const first = Array.from({length: 200}, (_, index) => ({roleId: String(index), applicationCode: 'orders'}))
+    const next = [{roleId: '200', applicationCode: 'analytics'}]
+    const request = vi.fn().mockResolvedValueOnce(first).mockResolvedValueOnce(next)
+    const signal = new AbortController().signal
+    const roles = await managementPolicyApi({request}).allManageableRoles(signal)
+    expect(roles).toHaveLength(201)
+    expect(roles.at(-1)).toEqual(next[0])
+    expect(request).toHaveBeenNthCalledWith(1, '/api/tianquan-jianshen/v1/manageable-roles', {query: {page: 0, size: 200}, signal})
+    expect(request).toHaveBeenNthCalledWith(2, '/api/tianquan-jianshen/v1/manageable-roles', {query: {page: 1, size: 200}, signal})
   })
 })
 

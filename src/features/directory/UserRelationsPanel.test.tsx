@@ -34,6 +34,14 @@ const positionAssignment = {
   version: 5,
 }
 
+const personnel = {
+  organizations: [
+    {orgUnitId: '1001', type: 'ORG', name: '星垣科技', path: '星垣科技', parentId: null},
+    {orgUnitId: '1002', type: 'DEPT', name: '审计组', path: '星垣科技 / 审计组', parentId: '1001'},
+  ],
+  positions: [{positionId: '2001', name: '审计员', orgUnitId: '1001'}],
+}
+
 const wrapper = ({children}: PropsWithChildren) => {
   const sdk = createAuthorizationFixtureClient({subject:'relations-test',tenantId:'42',permissionCodes:[
         'system:user-organization:read',
@@ -67,17 +75,20 @@ afterEach(() => vi.clearAllMocks())
 
 describe('user relation panel', () => {
   it('loads organization and position relations, supports revoke, and links to role assignments', async () => {
-    render(<UserRelationsPanel userId="7" authVersion={3}/>, {wrapper})
+    render(<UserRelationsPanel userId="7" authVersion={3} options={personnel}/>, {wrapper})
 
-    await waitFor(() => expect(screen.getByText('1001')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('cell', {name: '星垣科技'})).toBeInTheDocument())
     expect(state.request).toHaveBeenCalledWith('/api/tianquan-jianshen/v1/iam/users/7/positions', {})
   })
 
   it('maps trimmed relation form values and empty validTo to null', async () => {
-    render(<UserRelationsPanel userId="7" authVersion={3}/>, {wrapper})
+    render(<UserRelationsPanel userId="7" authVersion={3} options={personnel}/>, {wrapper})
 
-    await waitFor(() => expect(screen.getByText('1001')).toBeInTheDocument())
-    fireEvent.change(screen.getByRole('textbox', {name: '组织 ID'}), {target: {value: ' 1002 '}})
+    await waitFor(() => expect(screen.getByRole('cell', {name: '星垣科技'})).toBeInTheDocument())
+    const picker = screen.getByRole('combobox', {name: '公司或部门'})
+    fireEvent.mouseDown(picker)
+    fireEvent.change(picker, {target: {value: '审计'}})
+    fireEvent.click(await screen.findByText('星垣科技 / 审计组'))
     fireEvent.change(screen.getByRole('textbox', {name: '生效时间'}), {target: {value: '2026-08-30T00:00:00Z'}})
     fireEvent.change(screen.getByRole('textbox', {name: '原因'}), {target: {value: '  transfer '}})
     fireEvent.change(screen.getByRole('textbox', {name: '外部工单号'}), {target: {value: ' IAM-3 '}})

@@ -414,7 +414,7 @@ export const resources = defineResources([
     "target": {
       "route": "/iam/users/:userId/role-assignments",
       "component": "tianquan-jianshen-assignments",
-      "label": "角色任职",
+      "label": "角色绑定",
       "parentKey": "tianquan-jianshen.menu.iam.authorization",
       "order": "70",
       "hidden": "true"
@@ -1435,7 +1435,7 @@ export const messages = defineMessages([
     "key": "tianquan-jianshen.page.assignments",
     "defaultLocale": "zh-CN",
     "defaults": {
-      "zh-CN": "角色任职"
+      "zh-CN": "角色绑定"
     }
   },
   {

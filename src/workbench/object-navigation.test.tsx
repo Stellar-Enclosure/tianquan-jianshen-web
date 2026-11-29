@@ -26,7 +26,8 @@ function renderList(kind: 'roles' | 'users', options: {embedded?: boolean; denie
   const feature: FeatureApiClient = {request: async <T,>(path: string) => {
     if (path.endsWith('/roles')) return roleIds.map((roleId, index) => ({roleId, applicationId: '71', roleCode: 'ROLE_'+index,
       roleName: 'Role '+index, roleType: 'MANAGEMENT', riskLevel: 'MEDIUM', privileged: false, status: 'ACTIVE', version: 0})) as T
-    const users = userIds.map((userId, index) => ({userId, identitySub: 'user-'+index, status: 'ACTIVE', authVersion: 1}))
+    const users = userIds.map((userId, index) => ({userId, identitySub: 'user-'+index, realName: '成员'+index, status: 'ACTIVE', authVersion: 1}))
+    if (path.endsWith('/personnel-options')) return {organizations: [], positions: []} as T
     if (path.endsWith('/users')) return {items: users, page: 0, size: 20, total: 2} as T
     if (path.endsWith('/users/'+userIds[0])) return users[0] as T
     return [] as T
@@ -50,25 +51,25 @@ function renderList(kind: 'roles' | 'users', options: {embedded?: boolean; denie
 describe('object links in the workbench', () => {
   it.each(['roles', 'users'] as const)('requests distinct host targets for two %s without changing the child router', async kind => {
     const {requests} = renderList(kind, {embedded: true})
-    const links = await screen.findAllByRole('link', {name: kind === 'roles' ? '权限字符授权' : '角色任职'})
+    const links = await screen.findAllByRole('link', {name: kind === 'roles' ? '权限字符授权' : '角色绑定'})
     expect(links).toHaveLength(2)
     for (const link of links) fireEvent.click(link)
     const ids = kind === 'roles' ? roleIds : userIds
     const suffix = kind === 'roles' ? 'permissions' : 'role-assignments'
-    expect(requests).toEqual(ids.map((id, index) => ({requestId: index+1, mode: 'push', target: {path: '/iam/'+kind+'/'+id+'/'+suffix, search: ''}})))
+    expect(requests).toEqual(ids.map((id, index) => ({requestId: index+1, mode: 'push', target: {path: '/iam/'+kind+'/'+id+'/'+suffix, search: ''}, ...(kind === 'users' ? {title: '角色绑定 · 成员'+index} : {})})))
     expect(screen.getByTestId('location')).toHaveTextContent('/iam/'+kind)
   })
 
   it('routes the user-detail assignment link through the same host protocol', async () => {
     const {requests} = renderList('users', {embedded: true, detailUserId: userIds[0]})
-    fireEvent.click(await screen.findByRole('link', {name: '角色任职'}))
-    expect(requests).toEqual([{requestId: 1, mode: 'push', target: {path: '/iam/users/'+userIds[0]+'/role-assignments', search: ''}}])
+    fireEvent.click(await screen.findByRole('link', {name: '角色绑定'}))
+    expect(requests).toEqual([{requestId: 1, mode: 'push', target: {path: '/iam/users/'+userIds[0]+'/role-assignments', search: ''}, title: '角色绑定 · 成员0'}])
     expect(screen.getByTestId('location')).toHaveTextContent('/iam/users')
   })
 
   it.each(['roles', 'users'] as const)('keeps a real standalone link and local navigation for %s', async kind => {
     const {requests} = renderList(kind)
-    const links = await screen.findAllByRole('link', {name: kind === 'roles' ? '权限字符授权' : '角色任职'})
+    const links = await screen.findAllByRole('link', {name: kind === 'roles' ? '权限字符授权' : '角色绑定'})
     const path = '/iam/'+kind+'/'+(kind === 'roles' ? roleIds[0] : userIds[0])+'/'+(kind === 'roles' ? 'permissions' : 'role-assignments')
     expect(links[0]).toHaveAttribute('href', path)
     fireEvent.click(links[0])
@@ -85,8 +86,8 @@ describe('object links in the workbench', () => {
 
   it.each(['roles', 'users'] as const)('does not expose unauthorized %s object links', async kind => {
     const {requests} = renderList(kind, {embedded: true, permissions: ['system:role:read', 'system:role-permission:read', 'system:user:read']})
-    await screen.findByText(kind === 'roles' ? 'Role 0' : userIds[0])
-    expect(screen.queryAllByRole('link', {name: kind === 'roles' ? '权限字符授权' : '角色任职'})).toHaveLength(0)
+    await screen.findByText(kind === 'roles' ? 'Role 0' : '成员0')
+    expect(screen.queryAllByRole('link', {name: kind === 'roles' ? '权限字符授权' : '角色绑定'})).toHaveLength(0)
     expect(requests).toEqual([])
   })
 })
