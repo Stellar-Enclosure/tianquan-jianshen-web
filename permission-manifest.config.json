@@ -7,7 +7,7 @@
   "producerId": "tianquan-jianshen-web",
   "backendReferences": {
     "producerId": "tianquan-jianshen-java",
-    "manifestDigest": "8d4abc6b5272c6de7e835494cfeb30bf65b88059d88a3d9fb0cee7c99d6a6d7e"
+    "manifestDigest": "b71823e4deb13bf5efa64accca22e302fe15898645aa775bd4f7d84c72abccfb"
   },
   "ownedKeyPrefixes": [
     "tianquan-jianshen.app.",
