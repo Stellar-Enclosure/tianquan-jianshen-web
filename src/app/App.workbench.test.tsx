@@ -31,10 +31,12 @@ function fixture() {
   const getPermissionSnapshot = vi.fn().mockReturnValueOnce(bootstrap.promise).mockResolvedValue(snapshot)
   const getAbout = vi.fn().mockReturnValue(about.promise)
   const featureRequest = vi.fn().mockResolvedValue([])
+  const resource = 'https://jianshen.example.invalid/resource'
   clientState.current = {
     authClient: {context, identity: async () => ({issuer: snapshot.issuer, subject: snapshot.subject,
       tenantId: snapshot.catalogScope.tenantId, clientId: 'fixture', accessExpiresAt: Date.now() + 60_000,
-      resource: 'https://jianshen.example.invalid/resource'}), authority: () => {throw new Error('Unused authority')}},
+      resource}), authority: () => ({context, resource, apiBaseUrl: 'https://jianshen.example.invalid',
+        authorizationHeader: () => 'Bearer fixture', invalidate: () => context.invalidate()})},
     rbac3Client: {...sdk, getPermissionSnapshot, getAbout} as unknown as AdminApiClients['rbac3Client'],
     featureClient: {request: featureRequest},
   }
@@ -55,6 +57,7 @@ describe('App workbench authorization handshake', () => {
     const f = fixture()
     render(<App embedded workbenchHost={f.host} />)
     await waitFor(() => expect(f.getPermissionSnapshot).toHaveBeenCalledOnce())
+    expect(f.getAbout).toHaveBeenCalledOnce()
     expect(f.ports).toHaveLength(1)
     expect(f.catalogs.at(-1)).toMatchObject({status: 'authorizing', pages: []})
     expect(f.featureRequest).not.toHaveBeenCalled()
@@ -66,7 +69,7 @@ describe('App workbench authorization handshake', () => {
     })
     expect(f.catalogs.every(update => update.status !== 'ready' && update.pages.length === 0)).toBe(true)
     expect(f.featureRequest).not.toHaveBeenCalled()
-    expect(screen.queryByRole('heading', {name: '组织'})).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', {name: '组织目录'})).not.toBeInTheDocument()
 
     await act(async () => {f.bootstrap.resolve(f.snapshot)})
     await waitFor(() => expect(f.getAbout).toHaveBeenCalledOnce())
@@ -77,9 +80,15 @@ describe('App workbench authorization handshake', () => {
     await waitFor(() => expect(f.catalogs.at(-1)?.status).toBe('ready'))
     expect(f.ports).toEqual([port])
     expect(f.catalogs.at(-1)?.pages.map(page => page.pattern)).toEqual(['/iam/organizations'])
+    expect(f.getPermissionSnapshot).toHaveBeenCalledOnce()
     await waitFor(() => expect(f.featureRequest).toHaveBeenCalledWith(
       '/api/tianquan-jianshen/v1/iam/organizations', expect.anything()))
     expect(screen.queryByRole('navigation', {name: '主菜单'})).not.toBeInTheDocument()
+    const organization = await screen.findByRole('region', {name: '组织目录'})
+    await act(async () => {
+      await port.present({mode: 'suspend', navigationId: 2, signal: new AbortController().signal})
+    })
+    expect(organization).toBeInTheDocument()
 
     await act(async () => {f.context.invalidate()})
     await waitFor(() => expect(screen.getByRole('button', {name: '使用统一身份登录'})).toBeInTheDocument())
@@ -108,7 +117,7 @@ describe('App workbench authorization handshake', () => {
     const snapshot = {...f.snapshot, snapshotExpiresAt: new Date(Date.now() + 30_000).toISOString()}
     const renewed = deferred<PermissionSnapshot>()
     f.getPermissionSnapshot.mockReset().mockReturnValueOnce(f.bootstrap.promise)
-      .mockResolvedValueOnce(snapshot).mockReturnValue(renewed.promise)
+      .mockReturnValue(renewed.promise)
     render(<App embedded workbenchHost={f.host} />)
     await act(async () => {f.bootstrap.resolve(snapshot); f.about.resolve(await f.sdk.getAbout())})
     expect(f.catalogs.at(-1)).toMatchObject({status: 'ready'})

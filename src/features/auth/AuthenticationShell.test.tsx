@@ -1,6 +1,6 @@
 vi.mock('../../permissions/FieldCatalog', () => ({useWritableFields: () => true, useWritableFieldKeys: () => true}))
 import {permissionSnapshotFixture, TestAuthorizationProvider} from '../../test/authorization'
-import {type Rbac3Client, Rbac3RequestError} from '@stellar-enclosure/stellar-enclosure-tianquan-jianshen-react-sdk'
+import {type Rbac3AboutView, type Rbac3Client, Rbac3RequestError} from '@stellar-enclosure/stellar-enclosure-tianquan-jianshen-react-sdk'
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react'
 import {MemoryRouter} from 'react-router-dom'
 import {afterEach, describe, expect, it, vi} from 'vitest'
@@ -91,6 +91,30 @@ describe('authentication shell', () => {
     }
   })
 
+  it('loads About and permissions together exactly once before showing authorized content', async () => {
+    vi.stubEnv('VITE_PERMISSION_NAMESPACE', 'default')
+    vi.stubEnv('VITE_PERMISSION_ENVIRONMENT', 'test')
+    const snapshot = permissionSnapshotFixture()
+    let resolveSnapshot!: (value: PermissionSnapshot) => void
+    const pending = new Promise<PermissionSnapshot>(resolve => {resolveSnapshot = resolve})
+    const {clients} = createFixtureClients(vi.fn())
+    const loadPermissions = vi.spyOn(clients.rbac3Client, 'getPermissionSnapshot').mockReturnValue(pending)
+    const loadAbout = vi.spyOn(clients.rbac3Client, 'getAbout').mockResolvedValue(aboutFixture(snapshot))
+    render(<MemoryRouter><QueryClientProvider client={new QueryClient()}>
+      <CurrentAuthorizationProvider clients={clients}>
+        <AuthenticationShell><div>READY CONTENT</div></AuthenticationShell>
+      </CurrentAuthorizationProvider>
+    </QueryClientProvider></MemoryRouter>)
+
+    await waitFor(() => expect(loadAbout).toHaveBeenCalledOnce())
+    expect(loadPermissions).toHaveBeenCalledOnce()
+    expect(screen.queryByText('READY CONTENT')).not.toBeInTheDocument()
+    await act(async () => {resolveSnapshot(snapshot); await pending})
+    expect(await screen.findByText('READY CONTENT')).toBeInTheDocument()
+    expect(loadPermissions).toHaveBeenCalledOnce()
+    expect(loadAbout).toHaveBeenCalledOnce()
+  })
+
   it('discards an old bootstrap and clears the query cache when the authorization epoch changes', async () => {
     vi.stubEnv('VITE_PERMISSION_NAMESPACE', 'default')
     vi.stubEnv('VITE_PERMISSION_ENVIRONMENT', 'test')
@@ -98,6 +122,7 @@ describe('authentication shell', () => {
     const pending = new Promise<PermissionSnapshot>(resolve => {release = resolve})
     const {clients, context} = createFixtureClients(vi.fn())
     const load = vi.spyOn(clients.rbac3Client, 'getPermissionSnapshot').mockReturnValue(pending)
+    vi.spyOn(clients.rbac3Client, 'getAbout').mockResolvedValue(aboutFixture(permissionSnapshotFixture()))
     const queryClient = new QueryClient()
     queryClient.setQueryData(['previous-users'], ['fixture-user'])
     render(<MemoryRouter><QueryClientProvider client={queryClient}>
@@ -121,6 +146,7 @@ describe('authentication shell', () => {
     vi.stubEnv('VITE_PERMISSION_ENVIRONMENT', 'test')
     const {clients} = createFixtureClients(vi.fn())
     const snapshot = permissionSnapshotFixture()
+    vi.spyOn(clients.rbac3Client, 'getAbout').mockResolvedValue(aboutFixture(snapshot))
     vi.spyOn(clients.rbac3Client, 'getPermissionSnapshot').mockResolvedValue({
       ...snapshot,
       issuer: mismatch === 'issuer' ? 'https://other.example.invalid' : snapshot.issuer,
@@ -134,7 +160,27 @@ describe('authentication shell', () => {
     expect(await screen.findByText('权限快照与当前身份或部署范围不一致')).toBeInTheDocument()
     expect(screen.queryByText('READY CONTENT')).not.toBeInTheDocument()
   })
+
+  it('rejects a token for another resource before bootstrapping authorization', async () => {
+    const fetcher = vi.fn()
+    const {clients} = createFixtureClients(fetcher)
+    const authority = clients.authClient.authority()
+    vi.spyOn(clients.authClient, 'authority').mockReturnValue({...authority, resource: 'https://other.example.invalid/api'})
+    render(<MemoryRouter><QueryClientProvider client={new QueryClient()}>
+      <CurrentAuthorizationProvider clients={clients}><div>READY CONTENT</div></CurrentAuthorizationProvider>
+    </QueryClientProvider></MemoryRouter>)
+
+    expect(await screen.findByText('权限快照与当前身份或部署范围不一致')).toBeInTheDocument()
+    expect(fetcher).not.toHaveBeenCalled()
+    expect(screen.queryByText('READY CONTENT')).not.toBeInTheDocument()
+  })
 })
+
+function aboutFixture(snapshot: PermissionSnapshot): Rbac3AboutView {
+  return {user: {subject: snapshot.subject, tenantId: snapshot.catalogScope.tenantId, status: 'ACTIVE'},
+    currentApplicationCode: snapshot.catalogScope.applicationCode, activeRoles: [],
+    landingRouteCode: null, authVersion: Number(snapshot.authVersion), policyVersion: Number(snapshot.policyVersion)}
+}
 
 function createFixtureClients(fetcher: typeof fetch) {
   const context = new AuthRequestContext()

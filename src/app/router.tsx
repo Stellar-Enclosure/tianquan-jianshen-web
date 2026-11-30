@@ -109,7 +109,8 @@ const JianshenWorkbenchShell = ({workbenchHost, authorizationBoundary: Authoriza
   const navigate = useNavigate()
   const [catalog, setCatalog] = useState<WorkbenchCatalog>({status: 'authorizing', pages: emptyPages})
   const handlePresent = useCallback(async (presentation: Presentation) => {
-    if (presentation.mode !== 'show') {
+    if (presentation.mode === 'suspend') return {ok: true as const}
+    if (presentation.mode === 'close') {
       await navigate('/__workbench/idle', {replace: true})
       return {ok: true as const}
     }
