@@ -5,7 +5,7 @@ import {RoleActivationAttemptContext, RoleActivationPage, type ActivationAttempt
 import {LoginPage} from './LoginPage'
 import {gatewayAuth} from './gatewayAuth'
 
-export const SessionExit = () => (
+export const SessionExit = () => gatewayAuth.isEmbedded() ? null : (
   <Space wrap>
     <Button onClick={() => gatewayAuth.logout()}>退出鉴身</Button>
     <Button onClick={() => gatewayAuth.logout(true)}>退出统一身份</Button>
@@ -34,7 +34,9 @@ const AuthorizedContent = ({children}: PropsWithChildren) => {
       <Spin size="large" description="正在加载授权上下文"/>
     </main>
   }
-  if (authorization.status === 'AUTHENTICATION_REQUIRED') return <LoginPage onAuthorized={authorization.retry} />
+  if (authorization.status === 'AUTHENTICATION_REQUIRED') return gatewayAuth.isEmbedded()
+    ? <Result status="warning" title="当前登录已失效" subTitle="请返回门户重新登录。" />
+    : <LoginPage onAuthorized={authorization.retry} />
   if (['ACTIVATION_REQUIRED', 'REPLACING_ACTIVE_ROLES'].includes(authorization.status)
     || (attempt && ['ERROR_RETRYABLE', 'FORBIDDEN_NO_ROUTE'].includes(authorization.status))) {
     return <main className="tianquan-jianshen-activation-page">

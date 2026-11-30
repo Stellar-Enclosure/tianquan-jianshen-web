@@ -20,7 +20,7 @@ interface JianshenOAuthConfig {
   readonly registrations: readonly JianshenRegistration[]
 }
 
-type PortalProps = {readonly embedded?: boolean; readonly resourceContext?: {readonly resource: string; readonly issuer: string; readonly tenantId: string}}
+type PortalProps = {readonly embedded?: boolean; readonly resourceContext?: {readonly resource: string; readonly issuer: string; readonly tenantId: string; readonly subject?: string}}
 type Runtime = Window & {$wujie?: {props?: PortalProps}; __POWERED_BY_WUJIE__?: boolean}
 
 const invalid = () => new PublicOAuthError('INVALID_CONFIGURATION')
@@ -59,10 +59,10 @@ export function createJianshenAuth(text: string | undefined, base: string,
   browser: Runtime, options: Omit<PublicOAuthClientOptions, 'registrations' | 'activeResource'> = {}) {
   const config = readConfig(text, base)
   const embedded = () => browser.__POWERED_BY_WUJIE__ === true || browser.$wujie?.props?.embedded === true
-  const useEmbeddedPortalPopup = Boolean(config?.embeddedOrigin && embedded() && browser.origin === config.embeddedOrigin)
+  const usePortalSession = Boolean(config?.embeddedOrigin && embedded() && browser.origin === config.embeddedOrigin)
   const effectiveRegistrations = config?.registrations.map(registration => {
     const {embeddedPopupRedirectUri, ...baseRegistration} = registration
-    if (useEmbeddedPortalPopup && embeddedPopupRedirectUri && config.embeddedOrigin) {
+    if (usePortalSession && embeddedPopupRedirectUri && config.embeddedOrigin) {
       return {
         ...baseRegistration,
         redirectUri: `${config.embeddedOrigin}/auth/oidc/child-callback/${PLATFORM_KEY}/${encodeURIComponent(registration.id)}`,
@@ -91,12 +91,25 @@ export function createJianshenAuth(text: string | undefined, base: string,
     const id = selection()
     return id ? client?.identity(id) : undefined
   }
+  const authorizeEmbedded = async (id: string, signal?: AbortSignal) => {
+    const registration = config?.registrations.find(entry => entry.id === id)
+    const subject = browser.$wujie?.props?.resourceContext?.subject
+    if (!usePortalSession || !registration?.embeddedPopupRedirectUri || !subject) throw invalid()
+    const oauth = required(client)
+    selected = id
+    oauth.selectResource(id)
+    return oauth.authorizeSilently(id, signal, subject)
+  }
   return {
     context,
-    identity: async () => identity(),
+    isEmbedded: embedded,
+    identity: async (signal?: AbortSignal) => {
+      const id = selection()
+      return embedded() && id ? authorizeEmbedded(id, signal) : identity()
+    },
     authority: (): ResourceRequestAuthority => {
       const id = selection()
-      if (!client || !id || !identity()) {
+      if (!client || !id || (!embedded() && !identity())) {
         throw new ApiError('需要鉴身资源授权', 401, 'AUTHENTICATION_REQUIRED', {retryable: false})
       }
       const grant = client.authority(id)
@@ -121,19 +134,12 @@ export function createJianshenAuth(text: string | undefined, base: string,
       const id = required(selection())
       const oauth = required(client)
       if (embedded()) {
-        const reg = config?.registrations.find(entry => entry.id === id)
-        const allowedOrigin = browser.origin === config?.webOrigin
-          || (config?.embeddedOrigin !== undefined && browser.origin === config.embeddedOrigin && Boolean(reg?.embeddedPopupRedirectUri))
-        if (options?.reauthenticate || !allowedOrigin) {
-          throw new PublicOAuthError('POPUP_UNAVAILABLE')
-        }
+        if (options?.reauthenticate) throw new PublicOAuthError('AUTHORIZATION_REQUIRED')
+        await authorizeEmbedded(id, options?.signal)
+        return true
       }
       selected = id
       oauth.selectResource(id)
-      if (embedded()) {
-        await oauth.authorizeInPopup(id, options?.signal)
-        return true
-      }
       await oauth.login(returnTo, options)
       return false
     },
