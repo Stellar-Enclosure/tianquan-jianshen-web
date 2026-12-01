@@ -14,6 +14,7 @@ import type {PermissionSnapshot} from '@stellar-enclosure/stellar-enclosure-web-
 
 describe('authentication shell', () => {
   afterEach(() => {
+    vi.useRealTimers()
     vi.restoreAllMocks()
     vi.unstubAllEnvs()
   })
@@ -139,6 +140,40 @@ describe('authentication shell', () => {
     expect(queryClient.getQueryData(['previous-users'])).toBeUndefined()
     expect(screen.queryByText('READY CONTENT')).not.toBeInTheDocument()
     expect(screen.getByRole('button', {name: '使用统一身份登录'})).toBeInTheDocument()
+  })
+
+  it('does not renew while idle and reloads the current permission binding only after clicking refresh', async () => {
+    vi.useFakeTimers({toFake: ['Date', 'setTimeout', 'clearTimeout']})
+    vi.stubEnv('VITE_PERMISSION_NAMESPACE', 'default')
+    vi.stubEnv('VITE_PERMISSION_ENVIRONMENT', 'test')
+    const first = permissionSnapshotFixture()
+    const {clients} = createFixtureClients(vi.fn())
+    const loadPermissions = vi.spyOn(clients.rbac3Client, 'getPermissionSnapshot')
+      .mockResolvedValueOnce(first)
+      .mockImplementation(async () => permissionSnapshotFixture({authVersion: 2}))
+    const loadAbout = vi.spyOn(clients.rbac3Client, 'getAbout')
+      .mockResolvedValueOnce(aboutFixture(first))
+      .mockImplementation(async () => aboutFixture(permissionSnapshotFixture({authVersion: 2})))
+    render(<MemoryRouter><QueryClientProvider client={new QueryClient()}>
+      <CurrentAuthorizationProvider clients={clients}>
+        <AuthenticationShell><div>READY CONTENT</div></AuthenticationShell>
+      </CurrentAuthorizationProvider>
+    </QueryClientProvider></MemoryRouter>)
+    await act(async () => {await vi.advanceTimersByTimeAsync(0)})
+    expect(screen.getByText('READY CONTENT')).toBeInTheDocument()
+    expect(loadPermissions).toHaveBeenCalledOnce()
+    expect(loadAbout).toHaveBeenCalledOnce()
+
+    await act(async () => {await vi.advanceTimersByTimeAsync(120_000)})
+    expect(loadPermissions).toHaveBeenCalledOnce()
+    expect(loadAbout).toHaveBeenCalledOnce()
+    expect(screen.getByText('权限已过期')).toBeInTheDocument()
+    vi.useRealTimers()
+
+    fireEvent.click(screen.getByRole('button', {name: '刷新权限'}))
+    expect(await screen.findByText('READY CONTENT')).toBeInTheDocument()
+    expect(loadPermissions).toHaveBeenCalledTimes(2)
+    expect(loadAbout).toHaveBeenCalledTimes(2)
   })
 
   it.each(['issuer', 'tenant', 'deployment'] as const)('rejects a snapshot for another %s', async mismatch => {

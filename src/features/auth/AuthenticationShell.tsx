@@ -4,6 +4,7 @@ import {type PropsWithChildren, useContext, useState} from 'react'
 import {RoleActivationAttemptContext, RoleActivationPage, type ActivationAttempt} from '../role-activation/RoleActivationPage'
 import {LoginPage} from './LoginPage'
 import {gatewayAuth} from './gatewayAuth'
+import {CurrentAuthorizationRefreshContext} from './CurrentAuthorizationProvider'
 
 export const SessionExit = () => gatewayAuth.isEmbedded() ? null : (
   <Space wrap>
@@ -28,6 +29,7 @@ const ActivationBoundary = ({children}: PropsWithChildren) => {
 
 const AuthorizedContent = ({children}: PropsWithChildren) => {
   const authorization = useRbac3Authorization()
+  const refreshAuthorization = useContext(CurrentAuthorizationRefreshContext) ?? authorization.retry
   const attempt = useContext(RoleActivationAttemptContext)?.attempt
   if (['UNINITIALIZED', 'LOADING_ABOUT'].includes(authorization.status)) {
     return <main className="tianquan-jianshen-centered">
@@ -48,8 +50,10 @@ const AuthorizedContent = ({children}: PropsWithChildren) => {
     return <Result status="403" title="没有可访问页面" subTitle={authorization.errorCode} extra={<SessionExit />} />
   }
   if (authorization.status === 'ERROR_RETRYABLE') {
-    return <Result status="warning" title="授权状态暂不可用" subTitle={authorization.errorCode}
-      extra={<Button onClick={() => void authorization.retry()}>重试</Button>} />
+    const expired = authorization.errorCode === 'PERMISSION_SNAPSHOT_EXPIRED'
+    return <Result status="warning" title={expired ? '权限已过期' : '授权状态暂不可用'}
+      subTitle={expired ? '点击刷新权限后继续使用。' : authorization.errorCode}
+      extra={<Button onClick={() => void refreshAuthorization()}>刷新权限</Button>} />
   }
   if (authorization.status === 'ERROR_FATAL') {
     return <Result status="error" title="授权状态无法恢复" subTitle={authorization.errorCode} extra={<SessionExit />} />

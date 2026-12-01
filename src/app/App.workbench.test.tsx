@@ -111,7 +111,7 @@ describe('App workbench authorization handshake', () => {
     expect(f.featureRequest).not.toHaveBeenCalled()
   })
 
-  it('clears expired routes without terminating the attached workbench and reports READY after recovery', async () => {
+  it('clears expired routes without a background request and restores the same workbench after manual refresh', async () => {
     vi.useFakeTimers({toFake: ['Date', 'setTimeout', 'clearTimeout']})
     const f = fixture()
     const snapshot = {...f.snapshot, snapshotExpiresAt: new Date(Date.now() + 30_000).toISOString()}
@@ -124,13 +124,17 @@ describe('App workbench authorization handshake', () => {
     const port = f.ports[0]
 
     await act(async () => {await vi.advanceTimersByTimeAsync(30_001)})
-    expect(screen.getByText('PERMISSION_SNAPSHOT_EXPIRED')).toBeInTheDocument()
+    expect(screen.getByText('权限已过期')).toBeInTheDocument()
     expect(f.catalogs.at(-1)).toMatchObject({status: 'authorizing', pages: []})
+    expect(f.getPermissionSnapshot).toHaveBeenCalledOnce()
+    expect(f.getAbout).toHaveBeenCalledOnce()
 
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', {name: /^重\s*试$/}))
+      fireEvent.click(screen.getByRole('button', {name: '刷新权限'}))
       renewed.resolve({...snapshot, snapshotExpiresAt: new Date(Date.now() + 30_000).toISOString()})
     })
+    expect(f.getPermissionSnapshot).toHaveBeenCalledTimes(2)
+    expect(f.getAbout).toHaveBeenCalledTimes(2)
     expect(f.ports).toEqual([port])
     expect(f.catalogs.at(-1)).toMatchObject({status: 'ready'})
     expect(f.catalogs.at(-1)?.pages.map(page => page.pattern)).toEqual(['/iam/organizations'])
