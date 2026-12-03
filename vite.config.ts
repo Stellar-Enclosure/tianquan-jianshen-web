@@ -30,13 +30,9 @@ export default defineConfig(async ({mode, command}) => {
 
   return {
     base: basePath,
-    plugins: [react(), egonFaviconPlugin(), ...permissionPlugins, ...deploymentPlugin],
+    // index.html supplies the base-aware icon URL. The SDK plugin serves and emits the file.
+    plugins: [react(), {...egonFaviconPlugin(), transformIndexHtml: undefined}, ...permissionPlugins, ...deploymentPlugin],
     resolve: {
-      // Use the SDK source verified by the permission toolchain lock for the release artifact.
-      alias: command === 'build' && sdkCheckout ? [{
-        find: /^@stellar-enclosure\/stellar-enclosure-tianquan-jianshen-react-sdk$/,
-        replacement: resolve(sdkCheckout, 'packages/stellar-enclosure-tianquan-jianshen-react-sdk/src/index.ts'),
-      }] : [],
       dedupe: ["react", "react-dom", "react-i18next", "i18next", "antd", "@tanstack/react-query", "react-router-dom", "@ant-design/icons", "@stellar-enclosure/stellar-enclosure-web-shared"],
     },
     server: {

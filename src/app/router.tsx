@@ -172,8 +172,10 @@ const AdminLayout = ({ children, embedded = false }: PropsWithChildren<{ readonl
     const {about, snapshot, binding} = useRbac3Authorization()
   if (!about) return null
   // 导航由 SDK 的 visibleNavigation 提供（含权限过滤），shared 只负责渲染与高亮。
+  const platformName = 'Tianquan-Jianshen 权限平台'
   const config: EnterpriseLayoutConfig = {
-    platformName: 'Tianquan-Jianshen 权限平台',
+    platformName,
+    logo: <img src={`${import.meta.env.BASE_URL}favicon.png`} alt={platformName} width={28} height={28} style={{display: 'block'}}/>,
     navigation: visibleNavigation(snapshot, binding),
     user: {
         name: about.user.subject,
