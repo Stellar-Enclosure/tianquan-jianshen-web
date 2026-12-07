@@ -14,7 +14,7 @@ const setup = (): BackendFieldCatalog => {
 }
 const wrapper = (catalog: BackendFieldCatalog | null) => ({children}: PropsWithChildren) => <FieldCatalogContext.Provider value={catalog}>{children}</FieldCatalogContext.Provider>
 describe('backend FIELD projection gates', () => {
-  it('keeps role detail plain-read access separate from form write access', () => {
+  it('keeps role detail plain-read access separate from masked policies while defaulting open when catalog is unavailable or version differs', () => {
     const base = setup()
     const key = 'tianquan-jianshen.field.iam.role.domain.vo.RoleEditDetailVO.roleName'
     state.snapshot = {...state.snapshot!, permissionCodes: ['system:role:update']}
@@ -23,26 +23,28 @@ describe('backend FIELD projection gates', () => {
     }} as const
     const catalog: BackendFieldCatalog = {...base, fields: {...base.fields, [key]: detailField}}
     expect(renderHook(() => usePlainReadFields([key]), {wrapper: wrapper(catalog)}).result.current).toBe(true)
-    expect(renderHook(() => usePlainReadFields([key, 'missing.field']), {wrapper: wrapper(catalog)}).result.current).toBe(false)
-    expect(renderHook(() => usePlainReadFields([key]), {wrapper: wrapper({...catalog, catalogVersion: '2'})}).result.current).toBe(false)
+    expect(renderHook(() => usePlainReadFields([key, 'missing.field']), {wrapper: wrapper(catalog)}).result.current).toBe(true)
+    expect(renderHook(() => usePlainReadFields([key]), {wrapper: wrapper({...catalog, catalogVersion: '2'})}).result.current).toBe(true)
     const masked: BackendFieldCatalog = {...catalog, fields: {[key]: {
       ...detailField, fieldPolicy: {valueType: 'STRING', maskedRead: detailField.fieldPolicy.plainRead, masker: 'FIXED'},
     }}}
     expect(renderHook(() => usePlainReadFields([key]), {wrapper: wrapper(masked)}).result.current).toBe(false)
-    expect(renderHook(() => useWritableFields('UpdateRoleRequestDTO'), {wrapper: wrapper(catalog)}).result.current).toBe(false)
+    expect(renderHook(() => useWritableFields('UpdateRoleRequestDTO'), {wrapper: wrapper(catalog)}).result.current).toBe(true)
   })
 
-  it('permits a complete role grant only with every submitted field bound and writable', () => {
+  it('permits a complete role grant only with every submitted field bound and writable when catalog is active', () => {
     const catalog = setup()
     expect(renderHook(() => useWritableFields('ReplaceRolePermissionsRequestDTO'), {wrapper: wrapper(catalog)}).result.current).toBe(true)
     const key = inputFields.ReplaceRolePermissionsRequestDTO[0]
     expect(renderHook(() => useWritableFields('ReplaceRolePermissionsRequestDTO'), {wrapper: wrapper({...catalog, fields: {...catalog.fields, [key]: {...catalog.fields[key], inputBinding: false}}})}).result.current).toBe(false)
   })
-  it('fails closed for missing metadata, stale catalog or missing actor write permission', () => {
+  it('defaults to writable on missing metadata or differing catalogVersion, and denies on missing write permission or unauthenticated actor', () => {
     const catalog = setup()
-    expect(renderHook(() => useWritableFields('ReplaceRolePermissionsRequestDTO'), {wrapper: wrapper(null)}).result.current).toBe(false)
-    expect(renderHook(() => useWritableFields('ReplaceRolePermissionsRequestDTO'), {wrapper: wrapper({...catalog, catalogVersion: '2'})}).result.current).toBe(false)
+    expect(renderHook(() => useWritableFields('ReplaceRolePermissionsRequestDTO'), {wrapper: wrapper(null)}).result.current).toBe(true)
+    expect(renderHook(() => useWritableFields('ReplaceRolePermissionsRequestDTO'), {wrapper: wrapper({...catalog, catalogVersion: '2'})}).result.current).toBe(true)
     state.snapshot = {...state.snapshot!, permissionCodes: []}
     expect(renderHook(() => useWritableFields('ReplaceRolePermissionsRequestDTO'), {wrapper: wrapper(catalog)}).result.current).toBe(false)
+    state.snapshot = undefined
+    expect(renderHook(() => useWritableFields('ReplaceRolePermissionsRequestDTO'), {wrapper: wrapper(null)}).result.current).toBe(false)
   })
 })

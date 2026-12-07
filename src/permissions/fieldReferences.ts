@@ -5,7 +5,7 @@ import {
   fieldUpdateRoleRequestDTOMaximumAssignmentDays,
   fieldUpdateRoleRequestDTORoleName,
   fieldUpdateRoleRequestDTOStatus,
-} from '../../.generated/permissions/backend-references'
+} from './backendReferences'
 import {defineResourceReferences} from '@stellar-enclosure/stellar-enclosure-web-shared/permissions'
 import {rolePermissionInputFields} from '../features/role/rolePermissionResources'
 

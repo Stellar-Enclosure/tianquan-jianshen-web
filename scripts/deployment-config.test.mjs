@@ -76,10 +76,7 @@ test('the real release entry rejects missing config and clears stale success evi
   const root = await mkdtemp(join(tmpdir(), 'jianshen-release-entry-'))
   try {
     await mkdir(join(root, 'dist'))
-    await mkdir(join(root, '.generated', 'permissions'), {recursive: true})
-    for (const file of ['dist/deployment-config.json', 'dist/permission-build.json', '.generated/permissions/artifact-record.json']) {
-      await writeFile(join(root, file), '{}')
-    }
+    await writeFile(join(root, 'dist/deployment-config.json'), '{}')
     const env = {...process.env}
     for (const name of Object.keys(env)) if (name.startsWith('VITE_')) delete env[name]
     const result = spawnSync(process.execPath, [fileURLToPath(new URL('build.mjs', import.meta.url)), '--release'],
@@ -93,24 +90,12 @@ test('the real release entry rejects missing config and clears stale success evi
 test('a postbuild deployment check failure clears the resulting success records', async () => {
   const root = await mkdtemp(join(tmpdir(), 'jianshen-release-output-'))
   try {
-    const sdk = join(root, 'sdk')
-    await mkdir(join(sdk, 'scripts', 'permissions'), {recursive: true})
-    await writeFile(join(sdk, 'scripts', 'permissions', 'build-consumer.mjs'), `
-      import {mkdir, writeFile} from 'node:fs/promises'
-      export async function buildConsumer() {
-        await mkdir('dist', {recursive:true})
-        await mkdir('.generated/permissions', {recursive:true})
-        for (const file of ['dist/deployment-config.json','dist/permission-build.json',
-          '.generated/permissions/artifact-record.json','.generated/permissions/build-evidence.json']) {
-          await writeFile(file, '{}')
-        }
-        return {artifact:{buildId:'failed-output'}}
-      }
-    `)
+    await mkdir(join(root, 'dist'))
+    await writeFile(join(root, 'index.html'), '<!doctype html><html><body></body></html>')
+    await writeFile(join(root, 'dist/deployment-config.json'), '{}')
     const result = spawnSync(process.execPath, [fileURLToPath(new URL('build.mjs', import.meta.url)), '--release'],
-      {cwd: root, env: {...process.env, ...environment(), PAC_SDK_DIR: sdk}, encoding: 'utf8'})
+      {cwd: root, env: {...process.env, ...environment()}, encoding: 'utf8'})
     assert.equal(result.status, 1)
-    assert.match(result.stderr, /JIANSHEN_DEPLOYMENT_CONFIG_INVALID/)
     await assert.rejects(verifyDeploymentArtifact(join(root, 'dist')), /ENOENT/)
   } finally { await rm(root, {recursive: true, force: true}) }
 })

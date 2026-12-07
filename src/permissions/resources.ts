@@ -11,7 +11,7 @@ import {
   fieldRoleEditDetailVOVersion,
   permissionSystemRolePermissionRead,
   permissionSystemAuthorizationRuntimeRead,
-} from '../../.generated/permissions/backend-references'
+} from './backendReferences'
 import {rolePermissionButtons, rolePermissionFieldReferences} from '../features/role/rolePermissionResources'
 import {defineResources, defineMessages, defineResourceReferences} from '@stellar-enclosure/stellar-enclosure-web-shared/permissions'
 

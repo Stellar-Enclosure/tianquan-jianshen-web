@@ -2,7 +2,7 @@ import {definePermissionReferences, defineResourceReferences} from '@stellar-enc
 import {permissionSystemRolePermissionManage, permissionSystemRolePermissionRead,
   fieldReplaceRolePermissionsRequestDTOExpectedVersion, fieldReplaceRolePermissionsRequestDTOPermissionCodes,
   fieldReplaceRolePermissionsRequestDTOTarget, fieldReplaceRolePermissionsRequestDTOValidFrom,
-  fieldReplaceRolePermissionsRequestDTOValidTo} from '../../../.generated/permissions/backend-references'
+  fieldReplaceRolePermissionsRequestDTOValidTo} from '../../permissions/backendReferences'
 
 export const rolePermissionReferences = definePermissionReferences([
   permissionSystemRolePermissionManage, permissionSystemRolePermissionRead,
